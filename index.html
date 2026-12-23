@@ -1,0 +1,4 @@
+yum install oletools/'python3.12 python3.12-pip' -y
+python3.12 -m pip install --target=/usr/lib/python3.12/site-packages oletools/oletools-*.whl
+chmod -R a+rX /usr/lib/python3.12/site-packages
+chown -R root:root /usr/lib/python3.12/site-package
