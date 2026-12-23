@@ -1,0 +1,155 @@
+
+On Portal Server
+
+1. vim /etc/nginx/conf.d/trng74.conf
+
+A: Add nginx rule for /SSOComponent below  location ^~ /public
+
+##########################################################################
+location ^~ /SSOComponent
+        {
+        alias /eOffice/eOfficePortal/SSOComponent;
+        if (-f $request_filename) {
+        break;
+        }
+        location ~ ^/SSOComponent/(gate|auth|sso_login|sso_check_token|sso_logout|sso_check_sessiontime|landing|sso_session_timeout|save|encrt|pass)\.php$ {
+                  try_files $uri =404;
+            fastcgi_split_path_info ^(.+\.php)(.*)$;
+            fastcgi_pass unix:/run/php-fpm/www.sock;
+            fastcgi_index index.php;
+            include fastcgi_params;
+            fastcgi_param SCRIPT_FILENAME $request_filename$fastcgi_script_name;
+            fastcgi_param SCRIPT_NAME $fastcgi_script_name;
+            }
+        location ~ ^/SSOComponent/error/.*\.php$ {
+            try_files $uri =404;
+            fastcgi_split_path_info ^(.+\.php)(.*)$;
+            fastcgi_pass unix:/run/php-fpm/www.sock;
+            fastcgi_index index.php;
+            include fastcgi_params;
+            fastcgi_param SCRIPT_FILENAME $request_filename$fastcgi_script_name;
+            fastcgi_param SCRIPT_NAME $fastcgi_script_name;
+            }
+            location ~* \.(css|js|ttf|png|img|woff|eot|svg|woff2|gif|jpg|jpeg|ico){
+            allow all;
+            add_header Cache-Control "public";
+            }
+            location ~ . {
+            deny all;
+            }
+            }
+#######################################################################################
+
+B:-  Change Webroot Path for Portal and KMS:
+root /eOffice/eOfficePortal/Portal/webroot;
+alias /eOffice/eOfficePortal/KMS/webroot/;
+------------------------------------------------------------
+
+Step 2:-
+ mv eOfficePortal /eOffice/.
+ mv PHPLogs /eOffice/.
+ mv .eOfficeKey /eOffice/.
+ mkdir -p /etc/eoffenv
+ mv ParichayProxy.service  /etc/systemd/system/.
+ mv  .comm.env /etc/eoffenv/.comm.env
+
+                sed -i -e "s/post_max_size = 8/post_max_size = 50/g" /etc/php.ini
+                sed -i -e "s/upload_max_filesize = 2/upload_max_filesize = 50/g" /etc/php.ini
+                sed -i -e "s|;upload_tmp_dir =| upload_tmp_dir = /tmp|g" /etc/php.ini
+                sed -i -e "s/;max_input_vars = 1000/max_input_vars = 10000/g" /etc/php.ini
+                sed -i -e "s/expose_php = On/expose_php = Off/g" /etc/php.ini
+                sed -i '1 a #extension=imap.so' /etc/php.ini
+
+                sed -i -e "s/pm.max_children = 50/pm.max_children = 500/g" /etc/php-fpm.d/www.conf
+                sed -i -e "s/pm.start_servers = 5/pm.start_servers = 25/g" /etc/php-fpm.d/www.conf
+                sed -i -e "s/pm.min_spare_servers = 5/pm.min_spare_servers = 25/g" /etc/php-fpm.d/www.conf
+                sed -i -e "s/pm.max_spare_servers = 35/pm.max_spare_servers = 35/g" /etc/php-fpm.d/www.conf
+                sed -i -e "s/;pm.max_requests = 500/pm.max_requests = 20000/g" /etc/php-fpm.d/www.conf
+                sed -i "s/apache/eoffice/g" /etc/php-fpm.d/www.conf
+                sed  -i '/clear_env/d' /etc/php-fpm.d/www.conf
+                sed  -i '/getenv/a clear_env = no' /etc/php-fpm.d/www.conf
+
+                ##### To Change_User_Detail #############
+                sed  -i '/Group/d' /usr/lib/systemd/system/php-fpm.service
+                sed  -i '/User/d' /usr/lib/systemd/system/php-fpm.service
+                sed  -i '/eoffenv/d' /usr/lib/systemd/system/php-fpm.service
+                sed  -i '/PermissionsStartOnly/d' /usr/lib/systemd/system/php-fpm.service
+                sed  -i '/chown/d' /usr/lib/systemd/system/php-fpm.service
+                sed  -i '/Service/a Group=eoffice' /usr/lib/systemd/system/php-fpm.service
+                sed  -i '/Service/a User=eoffice' /usr/lib/systemd/system/php-fpm.service
+                sed  -i '/notify/a ExecStartPre=/usr/bin/chown -R eoffice:eoffice /var/log/php-fpm /var/lib/php' /usr/lib/systemd/system/php-fpm.service
+                sed  -i '/notify/a PermissionsStartOnly=true' /usr/lib/systemd/system/php-fpm.service
+                sed  -i '/notify/a EnvironmentFile=/etc/eoffenv/.comm.env' /usr/lib/systemd/system/php-fpm.service
+
+                cp -r /usr/lib/systemd/system/php-fpm.service /etc/systemd/system/php-fpm.service
+                chown -R eoffice:eoffice /var/lib/php
+                chown -R eoffice:eoffice /var/log/php-fpm/
+                systemctl daemon-reload
+                systemctl disable php-fpm >>/dev/null
+                systemctl enable php-fpm >>/dev/null
+                systemctl restart php-fpm >>/dev/null
+                -------------------------------------------------------------------------
+                sed -i '/javascript/d' /etc/nginx/mime.types
+                sed -i '8i   text/javascript                                  mjs;' /etc/nginx/mime.types
+                sed -i '8i   application/javascript                           mjs;' /etc/nginx/mime.types
+                sed -i '8i   application/javascript                           js;' /etc/nginx/mime.types
+
+                grep -rl 'user nginx' /etc/nginx/nginx.conf | xargs sed -i 's/user nginx/user eoffice/g'
+
+                sed -i '/chown/d' /usr/lib/systemd/system/nginx.service
+                sed  -i '/PIDFile/a ExecStartPre=/usr/bin/chown -R eoffice:eoffice /var/lib/nginx /var/log/nginx' /usr/lib/systemd/system/nginx.service
+                cp -r /usr/lib/systemd/system/nginx.service  /etc/systemd/system/nginx.service
+                systemctl disable nginx.service >>/dev/null
+                systemctl enable  nginx.service >>/dev/null
+
+                chown -R eoffice:eoffice /var/lib/nginx/
+                chown -R eoffice:eoffice /var/log/nginx/
+                systemctl daemon-reload
+
+Note: Update the required deatils in /etc/eoffenv/.comm.env
+-----------------------------------------------------
+Step 3:
+rename the SSOComponent_LDAP , SSOComponent_NKN
+
+A. For Parichay : mv SSOComponent_NKN SSOComponent
+mv ParichayProxy.service /etc/systemd/system/ParichayProxy.service
+
+B. For LDAP : mv SSOComponent_LDAP SSOComponent
+-----------------------------------------------------
+Step 4:-
+Set cron with eoffice user:
+00 00 * * *   /usr/bin/php  /eOffice/.eOfficeKey/get_revocation.php
+----------------------------------------------------
+
+Step 5: Update the startup.sh, replace the old roation command with below
+  #####################
+mkdir -p /eOffice/Logs/eOfficePortal/KMS  /eOffice/Logs/eOfficePortal/Portal /eOffice/Logs/eOfficePortal/Calendar
+mv /eOffice/PHPLogs/KMS/logs/error.log /eOffice/Logs/eOfficePortal/KMS/.
+mv /eOffice/PHPLogs/Portal/logs/error.log /eOffice/Logs/eOfficePortal/Portal/.
+mv /eOffice/PHPLogs/Calendar/logs/error.log /eOffice/Logs/eOfficePortal/Calendar/.
+rm /eOffice/PHPLogs/KMS/tmp/cache/models/*  -rf
+rm /eOffice/PHPLogs/KMS/tmp/cache/persistent/* -rf
+rm /eOffice/PHPLogs/KMS/logs/error.log.* -rf
+rm /eOffice/PHPLogs/Portal/tmp/cache/models/* -rf
+rm /eOffice/PHPLogs/Portal/tmp/cache/persistent/* -rf
+rm /eOffice/PHPLogs/Portal/logs/error.log.* -rf
+rm /eOffice/PHPLogs/Calendar/tmp/cache/models/* -rf
+rm /eOffice/PHPLogs/Calendar/tmp/cache/persistent/* -rf
+rm /eOffice/PHPLogs/Calendar/logs/error.log.* -rf
+ ######################
+
+> /eOffice/PHPLogs/HMAC/hmac.out </dev/null 2>/dev/null # Portal_8.2.2_NKN
+> /eOffice/PHPLogs/SSO/sso_token.txt </dev/null 2>/dev/null # Portal_8.2.2_LDAP
+
+-----------------------------------------------------------
+
+Step 6:
+chown -R eoffice:eoffice /eOffice ; chmod -R 700 /eOffice ; chmod -R 500 /eOffice/eOfficePortal/ ; chown -R eoffice:eoffice /usr/share/nginx/ ; chmod -R 500 /usr/share/nginx/;
+---------------------------------------------------------------------------------------------------------
+On DB Server :
+execute Portal_8_2_2.sql in eOffice database make sure all script must be execute upto 8.2
+-----------------------------------------------------
+Upload the eoffice licence key from backend on required path:
+cp  public.pem /eOffice/.eOfficeKey/public/public.pem
+cp  licence.key /eOffice/.eOfficeKey/licence/licence.key
+cp  revocation_key.txt /eOffice/.eOfficeKey/revocation/revocation_key.txt
