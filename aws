@@ -5,5 +5,5 @@
 5.vim /etc/zabbix/zabbix_agent2.conf
 6.mv /etc/nginx/conf.d/shipng.conf  /etc/nginx/conf.d/psa.conf
 7.systemctl restart nginx.service ParichayProxy.service
-8.snmp
+
 
